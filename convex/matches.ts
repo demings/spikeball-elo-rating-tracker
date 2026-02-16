@@ -98,6 +98,12 @@ export const recordMatch = mutation({
       team1Score: args.team1Score,
       team2Score: args.team2Score,
       winningTeam,
+      playerElos: {
+        team1Player1Elo: p1.elo,
+        team1Player2Elo: p2.elo,
+        team2Player1Elo: p3.elo,
+        team2Player2Elo: p4.elo,
+      },
       eloChanges: {
         team1Player1Change,
         team1Player2Change,
