@@ -4,10 +4,22 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { api } from "./_generated/api";
 
 // ELO calculation function
-function calculateEloChange(playerElo: number, opponentElo: number, won: boolean, kFactor = 32): number {
+function calculateEloChange(
+  playerElo: number,
+  opponentElo: number,
+  won: boolean,
+  kFactor = 32
+): number {
   const expectedScore = 1 / (1 + Math.pow(10, (opponentElo - playerElo) / 400));
   const actualScore = won ? 1 : 0;
   return Math.round(kFactor * (actualScore - expectedScore));
+}
+
+function getScoreMultiplier(team1Score: number, team2Score: number): number {
+  const scoreDiff = Math.abs(team1Score - team2Score);
+  const totalPoints = Math.max(1, team1Score + team2Score);
+  const multiplier = 1 + scoreDiff / totalPoints;
+  return Math.min(2, Math.max(1, multiplier));
 }
 
 export const recordMatch = mutation({
@@ -44,11 +56,14 @@ export const recordMatch = mutation({
     const team1AvgElo = (p1.elo + p2.elo) / 2;
     const team2AvgElo = (p3.elo + p4.elo) / 2;
 
+    const scoreMultiplier = getScoreMultiplier(args.team1Score, args.team2Score);
+    const adjustedKFactor = 32 * scoreMultiplier;
+
     // Calculate ELO changes
-    const team1Player1Change = calculateEloChange(p1.elo, team2AvgElo, team1Won);
-    const team1Player2Change = calculateEloChange(p2.elo, team2AvgElo, team1Won);
-    const team2Player1Change = calculateEloChange(p3.elo, team1AvgElo, !team1Won);
-    const team2Player2Change = calculateEloChange(p4.elo, team1AvgElo, !team1Won);
+    const team1Player1Change = calculateEloChange(p1.elo, team2AvgElo, team1Won, adjustedKFactor);
+    const team1Player2Change = calculateEloChange(p2.elo, team2AvgElo, team1Won, adjustedKFactor);
+    const team2Player1Change = calculateEloChange(p3.elo, team1AvgElo, !team1Won, adjustedKFactor);
+    const team2Player2Change = calculateEloChange(p4.elo, team1AvgElo, !team1Won, adjustedKFactor);
 
     // Update player ELOs
     await Promise.all([
